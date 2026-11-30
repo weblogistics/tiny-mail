@@ -41,7 +41,7 @@ export function MessageActionBar({ message, body }: MessageActionBarProps): JSX.
 
   const handleReply = (all: boolean): void => {
     const isOutgoing = isOutgoingMailbox(boxes, message.mailboxPath)
-    openCompose(all ? 'replyAll' : 'reply', buildReplySeed(message, body, selfEmail, all, isOutgoing))
+    openCompose(all ? 'replyAll' : 'reply', buildReplySeed(message, body, selfEmail, all, isOutgoing, account?.identities))
   }
 
   const handleForward = (): void => {

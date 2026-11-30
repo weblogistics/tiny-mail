@@ -18,7 +18,8 @@ const initialForm: AccountFormState = {
   smtpPort: 587,
   smtpSecurity: 'starttls',
   signature: '',
-  mailboxRoleOverrides: {}
+  mailboxRoleOverrides: {},
+  identities: []
 }
 
 export function AccountSetupDialog(): JSX.Element | null {
@@ -47,7 +48,8 @@ export function AccountSetupDialog(): JSX.Element | null {
     smtpSecurity: form.smtpSecurity,
     color: PALETTE[accounts.length % PALETTE.length],
     signature: '',
-    mailboxRoleOverrides: {}
+    mailboxRoleOverrides: {},
+    identities: []
   })
 
   const handleTest = async (): Promise<void> => {

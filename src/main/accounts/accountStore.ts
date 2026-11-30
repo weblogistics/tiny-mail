@@ -54,7 +54,8 @@ export class AccountStore {
       const withDefaults = parsed.map((a) => ({
         ...a,
         signature: a.signature ?? '',
-        mailboxRoleOverrides: a.mailboxRoleOverrides ?? {}
+        mailboxRoleOverrides: a.mailboxRoleOverrides ?? {},
+        identities: a.identities ?? []
       }))
       this.accounts = withDefaults.map(migrateSecurity)
       if (parsed.some((a) => !a.imapSecurity || !a.smtpSecurity)) this.persist()

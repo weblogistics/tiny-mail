@@ -184,7 +184,7 @@ export function MessageList(): JSX.Element {
     try {
       const body = await window.api.messages.getBody(msg.accountId, msg.mailboxPath, msg.uid)
       const isOutgoing = isOutgoingMailbox(boxes, msg.mailboxPath)
-      openCompose(all ? 'replyAll' : 'reply', buildReplySeed(msg, body, selfEmail, all, isOutgoing))
+      openCompose(all ? 'replyAll' : 'reply', buildReplySeed(msg, body, selfEmail, all, isOutgoing, account?.identities))
     } catch (err) {
       reportBodyFetchFailure(err)
     }

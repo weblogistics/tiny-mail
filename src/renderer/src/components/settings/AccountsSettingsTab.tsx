@@ -3,6 +3,7 @@ import type { AccountConfig, MailboxSummary } from '@shared/types'
 import { MAILBOX_ROLES, resolveMailboxRole } from '@shared/resolveMailboxRole'
 import { AccountFormFields, type AccountFormState } from '../AccountFormFields'
 import { IconPencil, IconTrash } from '../Icons'
+import { IdentitiesEditor, isValidIdentity } from './IdentitiesEditor'
 import styles from './SettingsTab.module.css'
 
 const PALETTE = ['#0a84ff', '#ff9f0a', '#28c840', '#ff3b30', '#af52de', '#64d2ff']
@@ -27,7 +28,8 @@ const blankForm: AccountFormState = {
   smtpPort: 587,
   smtpSecurity: 'starttls',
   signature: '',
-  mailboxRoleOverrides: {}
+  mailboxRoleOverrides: {},
+  identities: []
 }
 
 function toForm(account: AccountConfig): AccountFormState {
@@ -91,7 +93,13 @@ export function AccountsSettingsTab(): JSX.Element {
     smtpSecurity: form.smtpSecurity,
     color: existingColor ?? PALETTE[accounts.length % PALETTE.length],
     signature: form.signature,
-    mailboxRoleOverrides: form.mailboxRoleOverrides
+    mailboxRoleOverrides: form.mailboxRoleOverrides,
+    identities: form.identities.map((i) => ({
+      ...i,
+      name: i.name.trim(),
+      email: i.email.trim(),
+      replyTo: i.replyTo.trim()
+    }))
   })
 
   const setRoleOverride = (role: (typeof MAILBOX_ROLES)[number], path: string): void => {
@@ -143,7 +151,12 @@ export function AccountsSettingsTab(): JSX.Element {
     if (editingId === account.id) setEditingId(null)
   }
 
-  const canSave = form.email && form.imapHost && form.smtpHost && (editingId === 'new' ? form.password : true)
+  const canSave =
+    form.email &&
+    form.imapHost &&
+    form.smtpHost &&
+    (editingId === 'new' ? form.password : true) &&
+    form.identities.every(isValidIdentity)
 
   return (
     <div>
@@ -199,6 +212,12 @@ export function AccountsSettingsTab(): JSX.Element {
               placeholder="Appended to new messages sent from this account"
             />
           </div>
+
+          <IdentitiesEditor
+            identities={form.identities}
+            accountName={form.displayName}
+            onChange={(identities) => patch({ identities })}
+          />
 
           {editingId !== 'new' && mailboxes.length > 0 && (
             <div className={styles.rolesField}>

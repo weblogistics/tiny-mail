@@ -3,6 +3,8 @@ import nodemailer, { type Transporter } from 'nodemailer'
 const MailComposer = require('nodemailer/lib/mail-composer')
 import type { AccountStore } from '../accounts/accountStore'
 import type { AccountConfig, ComposeAttachment, ComposeDraft, ConnectionSecurity } from '@shared/types'
+import { resolveSender } from '@shared/identities'
+import { SEND_AS_DENIED_MARKER, isSendAsRejection } from './sendAsRejection'
 
 function resolveTls(security: ConnectionSecurity): { secure: boolean; requireTLS: boolean; ignoreTLS: boolean } {
   if (security === 'ssl') return { secure: true, requireTLS: false, ignoreTLS: false }
@@ -70,30 +72,47 @@ export class SmtpService {
     return transporter
   }
 
-  async send(draft: ComposeDraft): Promise<void> {
+  private headersFor(draft: ComposeDraft): Record<string, unknown> {
     const account = this.accountStore.get(draft.accountId)
     if (!account) throw new Error(`Unknown account: ${draft.accountId}`)
+    const sender = resolveSender(account, draft.identityId)
+    return {
+      from: { name: sender.name, address: sender.email },
+      replyTo: sender.replyTo || undefined
+    }
+  }
+
+  async send(draft: ComposeDraft): Promise<void> {
+    const headers = this.headersFor(draft)
     const transporter = this.getTransporter(draft.accountId)
 
-    await transporter.sendMail({
-      from: { name: account.displayName, address: account.email },
-      to: draft.to,
-      cc: draft.cc || undefined,
-      bcc: draft.bcc || undefined,
-      subject: draft.subject,
-      html: draft.html,
-      inReplyTo: draft.inReplyTo,
-      references: draft.references,
-      attachments: toNodemailerAttachments(draft.attachments)
-    })
+    try {
+      await transporter.sendMail({
+        ...headers,
+        to: draft.to,
+        cc: draft.cc || undefined,
+        bcc: draft.bcc || undefined,
+        subject: draft.subject,
+        html: draft.html,
+        inReplyTo: draft.inReplyTo,
+        references: draft.references,
+        attachments: toNodemailerAttachments(draft.attachments)
+      })
+    } catch (err) {
+      // Only meaningful when sending as an identity: if the account's own
+      // address is refused, offering "send from your own address" is useless.
+      if (draft.identityId && isSendAsRejection(err)) {
+        const from = (headers.from as { address: string }).address
+        const detail = (err as { response?: string }).response ?? (err instanceof Error ? err.message : String(err))
+        throw new Error(`${SEND_AS_DENIED_MARKER} The server refused to send as ${from}: ${detail}`)
+      }
+      throw err
+    }
   }
 
   async buildMime(draft: ComposeDraft): Promise<Buffer> {
-    const account = this.accountStore.get(draft.accountId)
-    if (!account) throw new Error(`Unknown account: ${draft.accountId}`)
-
     const composer = new MailComposer({
-      from: { name: account.displayName, address: account.email },
+      ...this.headersFor(draft),
       to: draft.to,
       cc: draft.cc || undefined,
       bcc: draft.bcc || undefined,
