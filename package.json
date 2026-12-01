@@ -1,6 +1,6 @@
 {
   "name": "tiny-mail",
-  "version": "0.8.4",
+  "version": "0.9.0-rc.1",
   "description": "A desktop IMAP/SMTP email client inspired by Apple Mail",
   "main": "./out/main/index.js",
   "author": "Tiny Mail",

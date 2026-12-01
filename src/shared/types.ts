@@ -31,6 +31,20 @@ export interface AccountConfig {
   // A role absent from this map means "resolve it automatically" — see
   // resolveMailboxRole.
   mailboxRoleOverrides: Partial<Record<MailboxRole, string>>
+  // Extra "Send as" addresses (aliases) that go out through this account's
+  // SMTP server. The account's own displayName/email is always the default
+  // sender and isn't listed here.
+  identities: Identity[]
+}
+
+export interface Identity {
+  id: string
+  name: string
+  email: string
+  // Optional Reply-To header; blank means replies go to `email`.
+  replyTo: string
+  // Blank means fall back to the account's own signature.
+  signature: string
 }
 
 // A password is only included when the user is changing it; omitting it
@@ -144,6 +158,9 @@ export interface MessageBody {
 
 export interface ComposeDraft {
   accountId: string
+  // Which of the account's identities to send as; undefined means the
+  // account's own address.
+  identityId?: string
   to: string
   cc: string
   bcc: string

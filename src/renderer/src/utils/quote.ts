@@ -1,4 +1,5 @@
-import type { ComposeDraft, MessageAddress, MessageBody, MessageSummary } from '@shared/types'
+import type { ComposeDraft, Identity, MessageAddress, MessageBody, MessageSummary } from '@shared/types'
+import { findIdentityForRecipients } from '@shared/identities'
 import { sanitizeMessageHtml } from './sanitizeHtml'
 
 function escapeHtml(text: string): string {
@@ -44,18 +45,30 @@ export function buildReplySeed(
   all: boolean,
   // True when `message` is sitting in Sent/Drafts, meaning its own From is
   // you — the reply needs to go back to the original recipients instead.
-  isOutgoing = false
+  isOutgoing = false,
+  // The account's "Send as" identities: a reply to mail addressed to one of
+  // them goes out from it, and none of them get Cc'd on a reply-all.
+  identities: Identity[] = []
 ): Partial<ComposeDraft> {
   const primary = isOutgoing ? message.to : message.from
   const to = primary.map((a) => a.address).join(', ')
   const secondary = isOutgoing ? message.cc : [...message.to, ...message.cc]
+  const selfAddresses = new Set(
+    [selfEmail, ...identities.map((i) => i.email)].filter(Boolean).map((a) => a!.toLowerCase())
+  )
   const cc = all
     ? secondary
         .map((a) => a.address)
-        .filter((addr) => addr.toLowerCase() !== selfEmail?.toLowerCase())
+        .filter((addr) => !selfAddresses.has(addr.toLowerCase()))
         .join(', ')
     : ''
+  // For an outgoing message, From is the address we sent it as.
+  const identity = findIdentityForRecipients(
+    identities,
+    isOutgoing ? message.from : [...message.to, ...message.cc]
+  )
   return {
+    identityId: identity?.id,
     to,
     cc,
     subject: subjectWithPrefix('Re', message.subject),

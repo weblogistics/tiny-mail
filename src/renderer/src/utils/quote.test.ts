@@ -44,6 +44,15 @@ describe('buildReplySeed', () => {
     expect(seed.cc).not.toContain('me@example.com')
   })
 
+  it('replies from the identity the message was addressed to, and never Ccs own aliases', () => {
+    const alias = { id: 'i1', name: 'Sales', email: 'sales@example.com', replyTo: '', signature: '' }
+    const toAlias = { ...baseMessage, to: [{ name: '', address: 'Sales@example.com' }] }
+    const seed = buildReplySeed(toAlias, body, 'me@example.com', true, false, [alias])
+    expect(seed.identityId).toBe('i1')
+    expect(seed.cc).toBe('bob@example.com')
+    expect(buildReplySeed(baseMessage, body, 'me@example.com', false, false, [alias]).identityId).toBeUndefined()
+  })
+
   it('prefixes the subject with Re: without doubling an existing prefix', () => {
     expect(buildReplySeed(baseMessage, body, undefined, false).subject).toBe('Re: Quarterly numbers')
     const alreadyRe = { ...baseMessage, subject: 'Re: Quarterly numbers' }

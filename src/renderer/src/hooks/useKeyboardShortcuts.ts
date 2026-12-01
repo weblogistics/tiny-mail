@@ -59,10 +59,13 @@ export function useKeyboardShortcuts(): void {
       if (mod && e.key.toLowerCase() === 'r' && selected) {
         e.preventDefault()
         const all = e.shiftKey
-        const selfEmail = state.accounts.find((a) => a.id === state.selectedAccountId)?.email
+        const account = state.accounts.find((a) => a.id === state.selectedAccountId)
         const boxes = state.selectedAccountId ? state.mailboxesByAccount[state.selectedAccountId] ?? [] : []
         const isOutgoing = isOutgoingMailbox(boxes, selected.mailboxPath)
-        state.openCompose(all ? 'replyAll' : 'reply', buildReplySeed(selected, body, selfEmail, all, isOutgoing))
+        state.openCompose(
+          all ? 'replyAll' : 'reply',
+          buildReplySeed(selected, body, account?.email, all, isOutgoing, account?.identities)
+        )
         return
       }
 
