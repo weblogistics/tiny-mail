@@ -113,6 +113,21 @@ describe('buildForwardSeed', () => {
     expect(seed.html).toContain('Here are the numbers')
   })
 
+  it('carries real attachments over, but not images already embedded in the html', () => {
+    const attachments = [
+      { filename: 'report.pdf', contentType: 'application/pdf', size: 10, partId: '2', inline: false },
+      { filename: 'logo.png', contentType: 'image/png', size: 5, partId: '3', contentId: 'logo', inline: true }
+    ]
+    expect(buildForwardSeed(baseMessage, { ...body, attachments }).attachments).toEqual([
+      {
+        filename: 'report.pdf',
+        contentType: 'application/pdf',
+        size: 10,
+        source: { accountId: 'acc1', mailboxPath: 'INBOX', uid: 1, partId: '2' }
+      }
+    ])
+  })
+
   it('does not set In-Reply-To/References (forwards start a new thread)', () => {
     const seed = buildForwardSeed(baseMessage, body)
     expect(seed.inReplyTo).toBeUndefined()

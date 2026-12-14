@@ -179,6 +179,14 @@ export interface ComposeSeed {
   draft: Partial<ComposeDraft>
 }
 
+// Points at an attachment on a message that's already on the mail server.
+export interface MessageAttachmentSource {
+  accountId: string
+  mailboxPath: string
+  uid: number
+  partId: string
+}
+
 export interface ComposeAttachment {
   filename: string
   contentType: string
@@ -188,11 +196,14 @@ export interface ComposeAttachment {
   // bytes directly as `contentBase64` (there's no file — it came from a
   // data: URL the user pasted/inserted) plus a `cid` that the HTML
   // references via `cid:<cid>` so the mail client renders it inline rather
-  // than listing it as a separate attachment.
+  // than listing it as a separate attachment. An attachment carried over
+  // from a forwarded message has `source`, and the main process fetches its
+  // bytes when the message is sent or saved.
   path?: string
   contentBase64?: string
   cid?: string
   inline?: boolean
+  source?: MessageAttachmentSource
 }
 
 export interface Contact {

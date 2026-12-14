@@ -19,6 +19,13 @@ describe('extractInlineImages', () => {
     expect(attachments[0].contentBase64).toBe(PNG_BASE64)
   })
 
+  it('also converts data: images quoted from a received message (no data-cid)', () => {
+    const { html: out, attachments } = extractInlineImages(`<img src="data:image/png;base64,${PNG_BASE64}">`)
+    expect(attachments).toHaveLength(1)
+    expect(attachments[0].cid).toBeTruthy()
+    expect(out).toContain(`src="cid:${attachments[0].cid}"`)
+  })
+
   it('leaves a normal remote <img> (no data-cid) untouched', () => {
     const html = '<img src="https://example.com/a.png">'
     const { html: out, attachments } = extractInlineImages(html)

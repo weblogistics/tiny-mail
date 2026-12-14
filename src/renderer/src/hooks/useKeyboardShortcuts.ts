@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useMailStore } from '../store/useMailStore'
-import { buildForwardSeed, buildReplySeed } from '../utils/quote'
+import { buildReplySeed } from '../utils/quote'
 import { isOutgoingMailbox } from '../utils/isOutgoingMailbox'
 
 export function isTypingTarget(el: EventTarget | null): boolean {
@@ -71,7 +71,7 @@ export function useKeyboardShortcuts(): void {
 
       if (mod && e.shiftKey && e.key.toLowerCase() === 'f' && selected) {
         e.preventDefault()
-        state.openCompose('forward', buildForwardSeed(selected, body))
+        void state.forwardMessage(selected, body)
         return
       }
 

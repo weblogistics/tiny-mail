@@ -13,6 +13,7 @@ import type {
 } from '@shared/types'
 import { resolveMailboxRole } from '@shared/resolveMailboxRole'
 import { sortByDateDesc } from '@shared/sortMessages'
+import { buildForwardSeed } from '../utils/quote'
 
 function key(accountId: string, mailboxPath: string): string {
   return `${accountId}::${mailboxPath}`
@@ -215,6 +216,7 @@ interface MailState {
   setSearchFields(fields: SearchFields): void
   setSearchHasAttachment(value: boolean): void
   openCompose(mode: ComposeMode, seed?: Partial<ComposeDraft>): void
+  forwardMessage(message: MessageSummary, body?: MessageBody): Promise<void>
   createMailbox(name: string, parentPath?: string | null): Promise<void>
   renameMailbox(path: string, newName: string): Promise<void>
   deleteMailbox(path: string): Promise<void>
@@ -1004,6 +1006,20 @@ export const useMailStore = create<MailState>((set, get) => ({
     const accountId = get().selectedAccountId
     if (!accountId) return
     window.api.compose.openWindow({ accountId, mode, draft: seed ?? {} })
+  },
+
+  // The body lists the attachments, so a forward always waits for it rather
+  // than opening without them when the message is still loading.
+  async forwardMessage(message, body) {
+    try {
+      const loaded = body ?? (await window.api.messages.getBody(message.accountId, message.mailboxPath, message.uid))
+      get().openCompose('forward', buildForwardSeed(message, loaded))
+    } catch (err) {
+      // A message that's gone already disappears from the list on its own.
+      if (!String(err).includes('TINY_MAIL_MESSAGE_GONE')) {
+        get().setStatusNotice(`Couldn't load that message: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
   },
 
   async createMailbox(name, parentPath) {

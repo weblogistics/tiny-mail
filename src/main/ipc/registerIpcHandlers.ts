@@ -18,6 +18,7 @@ import { resolveImapTls, type ImapService } from '../imap/imapService'
 import { resolveMailboxRole } from '@shared/resolveMailboxRole'
 import type { SettingsStore } from '../settings/settingsStore'
 import { verifySmtpConfig, type SmtpService } from '../smtp/smtpService'
+import { resolveSourceAttachments } from '../smtp/resolveSourceAttachments'
 import { searchMessages } from '../db/messageCache'
 import { searchContacts } from '../db/contactsStore'
 import { openComposeWindow, takeComposeInit } from '../windows/composeWindow'
@@ -245,7 +246,13 @@ export function registerIpcHandlers(
     }
   )
 
-  ipcMain.handle(IpcChannels.ComposeSend, async (_e, draft: ComposeDraft) => {
+  const withAttachmentContent = (draft: ComposeDraft): Promise<ComposeDraft> =>
+    resolveSourceAttachments(draft, (s) =>
+      imapService.getAttachmentContent(s.accountId, s.mailboxPath, s.uid, s.partId)
+    )
+
+  ipcMain.handle(IpcChannels.ComposeSend, async (_e, unresolved: ComposeDraft) => {
+    const draft = await withAttachmentContent(unresolved)
     await smtpService.send(draft)
 
     // Most SMTP servers don't automatically save a copy of what they relay,
@@ -263,7 +270,8 @@ export function registerIpcHandlers(
     }
   })
 
-  ipcMain.handle(IpcChannels.ComposeSaveDraft, async (_e, draft: ComposeDraft) => {
+  ipcMain.handle(IpcChannels.ComposeSaveDraft, async (_e, unresolved: ComposeDraft) => {
+    const draft = await withAttachmentContent(unresolved)
     const mailboxes = imapService.getCachedMailboxes(draft.accountId)
     const overrides = accountStore.get(draft.accountId)?.mailboxRoleOverrides
     const draftsBox = resolveMailboxRole(mailboxes, 'Drafts', overrides?.Drafts)?.path ?? 'Drafts'

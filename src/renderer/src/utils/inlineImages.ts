@@ -27,16 +27,20 @@ function estimateBase64Bytes(base64: string): number {
 // meaningless in a browser-like DOM). Before sending, this rewrites each
 // one to `src="cid:<cid>"` and pulls its bytes out as a separate
 // ComposeAttachment the SMTP layer sends as an inline MIME part.
+//
+// Images quoted from a received message are data: URLs with no data-cid (see
+// resolveInlineImages in the main process). They get the same treatment,
+// since many mail clients refuse to show a data: URL image.
 export function extractInlineImages(html: string): InlineImageExtraction {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const attachments: ComposeAttachment[] = []
   let counter = 0
 
-  doc.querySelectorAll('img[data-cid]').forEach((img) => {
-    const cid = img.getAttribute('data-cid')
+  doc.querySelectorAll('img').forEach((img) => {
     const src = img.getAttribute('src') || ''
     const match = src.match(DATA_URL_RE)
-    if (!cid || !match) return
+    if (!match) return
+    const cid = img.getAttribute('data-cid') || `${crypto.randomUUID()}@tinymail`
 
     const [, contentType, base64] = match
     counter += 1

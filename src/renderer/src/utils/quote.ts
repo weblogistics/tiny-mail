@@ -81,7 +81,16 @@ export function buildReplySeed(
 export function buildForwardSeed(message: MessageSummary, body: MessageBody | undefined): Partial<ComposeDraft> {
   return {
     subject: subjectWithPrefix('Fwd', message.subject),
-    html: buildForwardBody(message, body)
+    html: buildForwardBody(message, body),
+    // Inline ones are already embedded in the quoted html.
+    attachments: (body?.attachments ?? [])
+      .filter((a) => !a.inline)
+      .map((a) => ({
+        filename: a.filename,
+        contentType: a.contentType,
+        size: a.size,
+        source: { accountId: body!.accountId, mailboxPath: body!.mailboxPath, uid: body!.uid, partId: a.partId }
+      }))
   }
 }
 

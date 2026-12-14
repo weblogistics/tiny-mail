@@ -13,7 +13,7 @@ import {
   type MessageSortKey
 } from '../utils/filterAndSortMessages'
 import { groupMessagesByThread } from '../utils/threadMessages'
-import { buildForwardSeed, buildReplySeed } from '../utils/quote'
+import { buildReplySeed } from '../utils/quote'
 import { isOutgoingMailbox } from '../utils/isOutgoingMailbox'
 import { isTypingTarget } from '../hooks/useKeyboardShortcuts'
 import { resolveMailboxRole } from '@shared/resolveMailboxRole'
@@ -40,6 +40,7 @@ export function MessageList(): JSX.Element {
   const mailboxesByAccount = useMailStore((s) => s.mailboxesByAccount)
   const accounts = useMailStore((s) => s.accounts)
   const openCompose = useMailStore((s) => s.openCompose)
+  const forwardMessage = useMailStore((s) => s.forwardMessage)
   const groupByThread = useMailStore((s) => s.settings?.groupByThread ?? false)
   const isSearchingServer = useMailStore((s) => s.isSearchingServer)
   const setStatusNotice = useMailStore((s) => s.setStatusNotice)
@@ -190,15 +191,6 @@ export function MessageList(): JSX.Element {
     }
   }
 
-  const forwardFromMenu = async (msg: MessageSummary): Promise<void> => {
-    try {
-      const body = await window.api.messages.getBody(msg.accountId, msg.mailboxPath, msg.uid)
-      openCompose('forward', buildForwardSeed(msg, body))
-    } catch (err) {
-      reportBodyFetchFailure(err)
-    }
-  }
-
   // Right-clicking a row that's already part of a multi-selection acts on
   // the whole selection (standard desktop convention); right-clicking
   // anything else acts on just that one message, same as before — even if
@@ -234,7 +226,7 @@ export function MessageList(): JSX.Element {
     ? [
         { label: 'Reply', onSelect: () => replyFromMenu(menu.msg, false) },
         { label: 'Reply All', onSelect: () => replyFromMenu(menu.msg, true) },
-        { label: 'Forward', onSelect: () => forwardFromMenu(menu.msg) },
+        { label: 'Forward', onSelect: () => void forwardMessage(menu.msg) },
         {
           label: menu.msg.flags.seen ? 'Mark as Unread' : 'Mark as Read',
           onSelect: () => setFlags(menu.msg.uid, { seen: !menu.msg.flags.seen }),

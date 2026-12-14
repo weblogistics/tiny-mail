@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMailStore } from '../store/useMailStore'
-import { buildForwardSeed, buildReplySeed } from '../utils/quote'
+import { buildReplySeed } from '../utils/quote'
 import { isOutgoingMailbox } from '../utils/isOutgoingMailbox'
 import { resolveMailboxRole } from '@shared/resolveMailboxRole'
 import type { MessageBody, MessageSummary } from '@shared/types'
@@ -31,6 +31,7 @@ export function MessageActionBar({ message, body }: MessageActionBarProps): JSX.
   const moveMessage = useMailStore((s) => s.moveMessage)
   const setFlags = useMailStore((s) => s.setFlags)
   const openCompose = useMailStore((s) => s.openCompose)
+  const forwardMessage = useMailStore((s) => s.forwardMessage)
   const [moveAnchor, setMoveAnchor] = useState<{ x: number; y: number } | null>(null)
 
   const account = accounts.find((a) => a.id === selectedAccountId)
@@ -45,7 +46,7 @@ export function MessageActionBar({ message, body }: MessageActionBarProps): JSX.
   }
 
   const handleForward = (): void => {
-    openCompose('forward', buildForwardSeed(message, body))
+    void forwardMessage(message, body)
   }
 
   return (
