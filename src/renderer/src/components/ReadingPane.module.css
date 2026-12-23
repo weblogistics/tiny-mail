@@ -20,6 +20,16 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* The app turns text selection off globally; what a message says is the exception. */
+.subject,
+.fromLine,
+.toLine,
+.replyToWarning,
+.dateText,
+.plainBody {
+  user-select: text;
+}
+
 .subjectRow {
   display: flex;
   align-items: flex-start;

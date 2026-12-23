@@ -48,6 +48,21 @@ function replyToDiffersFromSender(from: MessageAddress[], replyTo: MessageAddres
   return replyTo.some((a) => a.address && !fromAddresses.has(a.address.toLowerCase()))
 }
 
+interface TextMenu {
+  x: number
+  y: number
+  href?: string
+  // The document the text lives in: the app's own, or an HTML message's iframe.
+  doc: Document
+  hasSelection: boolean
+  // What "Select All" covers; absent where it isn't offered.
+  selectAllIn?: HTMLElement
+}
+
+function hasSelectedText(doc: Document): boolean {
+  return !!doc.getSelection()?.toString()
+}
+
 export function ReadingPane(): JSX.Element {
   const selectedAccountId = useMailStore((s) => s.selectedAccountId)
   const selectedMailboxPath = useMailStore((s) => s.selectedMailboxPath)
@@ -65,7 +80,7 @@ export function ReadingPane(): JSX.Element {
   const [attachMenu, setAttachMenu] = useState<{ x: number; y: number; attachment: MessageAttachment } | null>(null)
   const [hoveredLink, setHoveredLink] = useState<string | null>(null)
   const [headersOpen, setHeadersOpen] = useState(false)
-  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; href: string } | null>(null)
+  const [textMenu, setTextMenu] = useState<TextMenu | null>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const systemScheme = useSystemColorScheme()
 
@@ -103,7 +118,7 @@ export function ReadingPane(): JSX.Element {
   useEffect(() => {
     setHoveredLink(null)
     setHeadersOpen(false)
-    setLinkMenu(null)
+    setTextMenu(null)
   }, [bodyKey])
 
   const sanitized = useMemo(() => {
@@ -177,33 +192,60 @@ export function ReadingPane(): JSX.Element {
       const stillOnLink = (e.relatedTarget as HTMLElement | null)?.closest?.('a[href]')
       if (!stillOnLink) setHoveredLink(null)
     })
-    doc.body.addEventListener('contextmenu', (e) => {
+    // Clicks inside the iframe never reach the parent window, so the menu's
+    // own click-outside handling can't see them.
+    doc.addEventListener('mousedown', () => setTextMenu(null))
+    doc.addEventListener('contextmenu', (e) => {
       const link = (e.target as HTMLElement).closest?.('a[href]') as HTMLAnchorElement | null
-      if (!link) return
       e.preventDefault()
       // The event's coordinates are relative to the iframe's own document,
       // not the parent window — our ContextMenu renders in the parent, so
       // they need the iframe's own on-screen offset added in.
       const frameRect = iframeRef.current?.getBoundingClientRect()
-      setLinkMenu({
+      setTextMenu({
         x: e.clientX + (frameRect?.left ?? 0),
         y: e.clientY + (frameRect?.top ?? 0),
-        href: link.href
+        href: link?.href,
+        doc,
+        hasSelection: hasSelectedText(doc),
+        selectAllIn: doc.body
       })
     })
   }
 
-  const linkMenuItems: ContextMenuItem[] = linkMenu
-    ? [
-        { label: 'Open Link', onSelect: () => window.open(linkMenu.href, '_blank') },
+  const textMenuItems: ContextMenuItem[] = []
+  if (textMenu) {
+    const { href, doc, hasSelection, selectAllIn } = textMenu
+    if (href) {
+      textMenuItems.push(
+        { label: 'Open Link', onSelect: () => window.open(href, '_blank') },
         {
           label: 'Copy Link',
           onSelect: () => {
-            navigator.clipboard.writeText(linkMenu.href).catch(() => void 0)
+            navigator.clipboard.writeText(href).catch(() => void 0)
           }
         }
-      ]
-    : []
+      )
+    }
+    // execCommand rather than clipboard.writeText, so formatting is copied
+    // too, exactly as Ctrl+C would.
+    textMenuItems.push({
+      label: 'Copy',
+      disabled: !hasSelection,
+      separatorBefore: !!href,
+      onSelect: () => doc.execCommand('copy')
+    })
+    if (selectAllIn) {
+      textMenuItems.push({
+        label: 'Select All',
+        onSelect: () => {
+          // Focus follows, so Ctrl+C then copies from the message.
+          doc.defaultView?.focus()
+          doc.getSelection()?.selectAllChildren(selectAllIn)
+        }
+      })
+    }
+  }
 
   const srcDoc = sanitized
     ? `<!doctype html><html><head><base target="_blank"><meta charset="utf-8"><meta name="color-scheme" content="light"><style>
@@ -224,6 +266,8 @@ export function ReadingPane(): JSX.Element {
         html{color-scheme:light;}
         html, body{background:#fff;}
         body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;color:#1d1d1f;margin:0;padding:16px;word-wrap:break-word;}
+        /* Some emails disable selection in their own styles. */
+        *{user-select:text !important;}
         img{max-width:100%;}
         a{color:#0a84ff;}
         ${emailDark ? EMAIL_DARK_MODE_CSS : ''}
@@ -233,7 +277,15 @@ export function ReadingPane(): JSX.Element {
   return (
     <div className={styles.pane}>
       <MessageActionBar message={message} body={body} />
-      <div className={styles.header}>
+      <div
+        className={styles.header}
+        onContextMenu={(e) => {
+          // Attachment chips have already opened their own menu.
+          if (e.defaultPrevented || !hasSelectedText(document)) return
+          e.preventDefault()
+          setTextMenu({ x: e.clientX, y: e.clientY, doc: document, hasSelection: true })
+        }}
+      >
         <div className={styles.subjectRow}>
           <h1 className={styles.subject}>{message.subject || '(no subject)'}</h1>
           {srcDoc && (
@@ -319,7 +371,21 @@ export function ReadingPane(): JSX.Element {
               onLoad={handleIframeLoad}
             />
           ) : (
-            <pre className={styles.plainBody}>{body.text || ''}</pre>
+            <pre
+              className={styles.plainBody}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                setTextMenu({
+                  x: e.clientX,
+                  y: e.clientY,
+                  doc: document,
+                  hasSelection: hasSelectedText(document),
+                  selectAllIn: e.currentTarget
+                })
+              }}
+            >
+              {body.text || ''}
+            </pre>
           )
         ) : bodyError ? (
           <div className={styles.bodyError}>
@@ -346,8 +412,8 @@ export function ReadingPane(): JSX.Element {
       {attachMenu && (
         <ContextMenu x={attachMenu.x} y={attachMenu.y} items={attachMenuItems} onClose={() => setAttachMenu(null)} />
       )}
-      {linkMenu && (
-        <ContextMenu x={linkMenu.x} y={linkMenu.y} items={linkMenuItems} onClose={() => setLinkMenu(null)} />
+      {textMenu && (
+        <ContextMenu x={textMenu.x} y={textMenu.y} items={textMenuItems} onClose={() => setTextMenu(null)} />
       )}
       {headersOpen && body && (
         <MessageHeadersDialog
