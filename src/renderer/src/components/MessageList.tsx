@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMailStore, resultKey } from '../store/useMailStore'
 import type { MessageSummary } from '@shared/types'
 import { ContextMenu, type ContextMenuItem } from './ContextMenu'
-import { MessageRow } from './MessageRow'
+import { MessageRow, type MessageRowProps } from './MessageRow'
 import { ThreadHeaderRow } from './ThreadHeaderRow'
 import {
   FILTER_OPTIONS,
@@ -15,6 +15,7 @@ import {
 import { groupMessagesByThread } from '../utils/threadMessages'
 import { buildReplySeed } from '../utils/quote'
 import { isOutgoingMailbox } from '../utils/isOutgoingMailbox'
+import { pinKey, pinnedFirst } from '../utils/pinnedMessages'
 import { isTypingTarget } from '../hooks/useKeyboardShortcuts'
 import { resolveMailboxRole } from '@shared/resolveMailboxRole'
 import styles from './MessageList.module.css'
@@ -31,6 +32,8 @@ export function MessageList(): JSX.Element {
   const setFlags = useMailStore((s) => s.setFlags)
   const moveMessage = useMailStore((s) => s.moveMessage)
   const deleteMessage = useMailStore((s) => s.deleteMessage)
+  const togglePinned = useMailStore((s) => s.togglePinned)
+  const pinnedMessages = useMailStore((s) => s.settings?.pinnedMessages)
   const selectedUids = useMailStore((s) => s.selectedUids)
   const toggleMultiSelect = useMailStore((s) => s.toggleMultiSelect)
   const setMultiSelection = useMailStore((s) => s.setMultiSelection)
@@ -70,24 +73,26 @@ export function MessageList(): JSX.Element {
 
   const filtered = useMemo(() => filterMessages(rawMessages, filter), [rawMessages, filter])
 
+  const pins = useMemo(() => new Set(pinnedMessages), [pinnedMessages])
+
   const items = useMemo(() => {
     const comparator = getMessageComparator(sort)
+    const isPinned = (m: MessageSummary): boolean => pins.has(pinKey(m))
     if (!threadingActive) {
-      return filtered
-        .slice()
-        .sort(comparator)
-        .map((msg) => ({ kind: 'message' as const, msg }))
+      const sorted = filtered.slice().sort(comparator)
+      // Search results stay in plain order; pins are about a mailbox's list.
+      return (searchResults ? sorted : pinnedFirst(sorted, isPinned)).map((msg) => ({ kind: 'message' as const, msg }))
     }
     const threads = groupMessagesByThread(filtered, sort === 'date-desc')
-    return threads
+    const sortedThreads = threads
       .slice()
       .sort((a, b) => comparator(a.messages[a.messages.length - 1], b.messages[b.messages.length - 1]))
-      .map((thread) =>
-        thread.messages.length === 1
-          ? { kind: 'message' as const, msg: thread.messages[0] }
-          : { kind: 'thread' as const, thread }
-      )
-  }, [filtered, sort, threadingActive])
+    return pinnedFirst(sortedThreads, (t) => t.messages.some(isPinned)).map((thread) =>
+      thread.messages.length === 1
+        ? { kind: 'message' as const, msg: thread.messages[0] }
+        : { kind: 'thread' as const, thread }
+    )
+  }, [filtered, sort, threadingActive, pins, searchResults])
 
   // The flat order rows actually render in right now — what shift-click
   // range-select operates over. A collapsed thread's child messages aren't
@@ -229,34 +234,47 @@ export function MessageList(): JSX.Element {
         { label: 'Forward', onSelect: () => void forwardMessage(menu.msg) },
         {
           label: menu.msg.flags.seen ? 'Mark as Unread' : 'Mark as Read',
-          onSelect: () => setFlags(menu.msg.uid, { seen: !menu.msg.flags.seen }),
+          onSelect: () => setFlags(menu.msg.uid, { seen: !menu.msg.flags.seen }, menu.msg),
           separatorBefore: true
         },
         {
           label: menu.msg.flags.flagged ? 'Remove Flag' : 'Flag',
-          onSelect: () => setFlags(menu.msg.uid, { flagged: !menu.msg.flags.flagged })
+          onSelect: () => setFlags(menu.msg.uid, { flagged: !menu.msg.flags.flagged }, menu.msg)
+        },
+        {
+          label: pins.has(pinKey(menu.msg)) ? 'Unpin' : 'Pin',
+          onSelect: () => void togglePinned(menu.msg)
         },
         {
           label: 'Move to Archive',
           disabled: !archiveBox,
-          onSelect: () => archiveBox && moveMessage(menu.msg.uid, archiveBox.path),
+          onSelect: () => archiveBox && moveMessage(menu.msg.uid, archiveBox.path, menu.msg),
           separatorBefore: true
         },
         {
           label: 'Move to Junk',
           disabled: !junkBox,
-          onSelect: () => junkBox && moveMessage(menu.msg.uid, junkBox.path)
+          onSelect: () => junkBox && moveMessage(menu.msg.uid, junkBox.path, menu.msg)
         },
         {
           label: 'Delete',
           danger: true,
-          onSelect: () => deleteMessage(menu.msg.uid),
+          onSelect: () => deleteMessage(menu.msg.uid, menu.msg),
           separatorBefore: true
         }
       ]
     : []
 
   const menuItems = menuTargetsSelection ? bulkMenuItems : singleMenuItems
+
+  const quickActionsFor = (
+    msg: MessageSummary
+  ): Pick<MessageRowProps, 'pinned' | 'onToggleFlag' | 'onTogglePin' | 'onDelete'> => ({
+    pinned: pins.has(pinKey(msg)),
+    onToggleFlag: () => void setFlags(msg.uid, { flagged: !msg.flags.flagged }, msg),
+    onTogglePin: () => void togglePinned(msg),
+    onDelete: () => void deleteMessage(msg.uid, msg)
+  })
 
   const allVisibleSelected = filtered.length > 0 && filtered.every((m) => selectedUids.has(resultKey(m)))
   const someVisibleSelected = selectedUids.size > 0 && !allVisibleSelected
@@ -308,7 +326,7 @@ export function MessageList(): JSX.Element {
           if (item.kind === 'message') {
             return (
               <MessageRow
-                key={item.msg.uid}
+                key={resultKey(item.msg)}
                 msg={item.msg}
                 active={item.msg.uid === selectedUid}
                 multiSelected={selectedUids.has(resultKey(item.msg))}
@@ -316,17 +334,23 @@ export function MessageList(): JSX.Element {
                 onClick={(e) => handleRowClick(e, item.msg)}
                 onCheckboxClick={(e) => handleCheckboxClick(e, item.msg)}
                 onContextMenu={(e) => openMenu(e, item.msg)}
+                {...quickActionsFor(item.msg)}
               />
             )
           }
           const expanded = expandedThreads.has(item.thread.key)
           return (
             <div key={item.thread.key}>
-              <ThreadHeaderRow thread={item.thread} expanded={expanded} onToggle={() => toggleThread(item.thread.key)} />
+              <ThreadHeaderRow
+                thread={item.thread}
+                expanded={expanded}
+                pinned={item.thread.messages.some((m) => pins.has(pinKey(m)))}
+                onToggle={() => toggleThread(item.thread.key)}
+              />
               {expanded &&
                 item.thread.messages.map((msg) => (
                   <MessageRow
-                    key={msg.uid}
+                    key={resultKey(msg)}
                     msg={msg}
                     active={msg.uid === selectedUid}
                     multiSelected={selectedUids.has(resultKey(msg))}
@@ -335,6 +359,7 @@ export function MessageList(): JSX.Element {
                     onClick={(e) => handleRowClick(e, msg)}
                     onCheckboxClick={(e) => handleCheckboxClick(e, msg)}
                     onContextMenu={(e) => openMenu(e, msg)}
+                    {...quickActionsFor(msg)}
                   />
                 ))}
             </div>

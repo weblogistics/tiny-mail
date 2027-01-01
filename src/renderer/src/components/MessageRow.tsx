@@ -1,5 +1,5 @@
 import type { MessageSummary } from '@shared/types'
-import { IconFlagFilled, IconPaperclip } from './Icons'
+import { IconFlagFilled, IconFlagOutline, IconPaperclip, IconPin, IconTrash } from './Icons'
 import { formatMessageDate } from '../utils/formatDate'
 import styles from './MessageList.module.css'
 
@@ -9,26 +9,61 @@ function senderLabel(msg: MessageSummary): string {
   return from.name || from.address
 }
 
-interface MessageRowProps {
+interface QuickActionProps {
+  label: string
+  on?: boolean
+  onSelect: () => void
+  children: JSX.Element
+}
+
+// A span, not a <button>, because the whole row already is one. Everything
+// here is also in the row's right-click menu.
+function QuickAction({ label, on, onSelect, children }: QuickActionProps): JSX.Element {
+  return (
+    <span
+      className={`${styles.quickAction} ${on ? styles.quickActionOn : ''}`}
+      role="button"
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        // Acts on the row without also opening it.
+        e.stopPropagation()
+        onSelect()
+      }}
+    >
+      {children}
+    </span>
+  )
+}
+
+export interface MessageRowProps {
   msg: MessageSummary
   active: boolean
   multiSelected: boolean
+  pinned: boolean
   draggable: boolean
   indent?: boolean
   onClick: (e: React.MouseEvent) => void
   onCheckboxClick: (e: React.MouseEvent) => void
   onContextMenu: (e: React.MouseEvent) => void
+  onToggleFlag: () => void
+  onTogglePin: () => void
+  onDelete: () => void
 }
 
 export function MessageRow({
   msg,
   active,
   multiSelected,
+  pinned,
   draggable,
   indent,
   onClick,
   onCheckboxClick,
-  onContextMenu
+  onContextMenu,
+  onToggleFlag,
+  onTogglePin,
+  onDelete
 }: MessageRowProps): JSX.Element {
   return (
     <button
@@ -59,11 +94,23 @@ export function MessageRow({
           <span className={styles.date}>{formatMessageDate(msg.date)}</span>
         </span>
         <span className={styles.subjectLine}>
+          {pinned && <IconPin width={13} height={13} className={styles.pinIcon} />}
           {msg.flags.flagged && <IconFlagFilled width={14} height={14} className={styles.flagIcon} />}
           <span className={styles.subject}>{msg.subject || '(no subject)'}</span>
           {msg.hasAttachments && <IconPaperclip width={12} height={12} className={styles.attachIcon} />}
         </span>
         <span className={styles.snippet}>{msg.snippet}</span>
+      </span>
+      <span className={styles.quickActions}>
+        <QuickAction label={msg.flags.flagged ? 'Remove Flag' : 'Flag'} on={msg.flags.flagged} onSelect={onToggleFlag}>
+          {msg.flags.flagged ? <IconFlagFilled width={16} height={16} /> : <IconFlagOutline width={16} height={16} />}
+        </QuickAction>
+        <QuickAction label={pinned ? 'Unpin' : 'Pin'} on={pinned} onSelect={onTogglePin}>
+          <IconPin width={16} height={16} fill={pinned ? 'currentColor' : 'none'} />
+        </QuickAction>
+        <QuickAction label="Delete" onSelect={onDelete}>
+          <IconTrash width={16} height={16} />
+        </QuickAction>
       </span>
     </button>
   )

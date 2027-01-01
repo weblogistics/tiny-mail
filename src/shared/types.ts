@@ -255,6 +255,8 @@ export interface AppSettings {
   // 'system' follows the OS appearance setting; 'light'/'dark' override it
   // for every window (main, compose, settings — they share one CSS bundle).
   theme: 'system' | 'light' | 'dark'
+  // Messages kept at the top of their mailbox, as pinKey() values.
+  pinnedMessages: string[]
 }
 
 export type MailEventPayload =

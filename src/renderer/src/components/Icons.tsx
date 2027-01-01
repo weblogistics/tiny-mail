@@ -74,6 +74,13 @@ export const IconFlagOutline = (p: IconProps) => (
   </svg>
 )
 
+export const IconPin = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M9 4h6M10 4v6l-3 3v1.5h10V13l-3-3V4" />
+    <path d="M12 14.5V20" />
+  </svg>
+)
+
 export const IconCompose = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M4 20h4L19 9l-4-4L4 16v4z" />
