@@ -266,6 +266,13 @@
   opacity: 0.5;
 }
 
+.defaultAppButton {
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
 .testRow {
   display: flex;
   align-items: center;

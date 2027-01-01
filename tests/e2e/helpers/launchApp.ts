@@ -9,10 +9,12 @@ export interface LaunchedApp {
   userDataDir: string
 }
 
-export async function launchApp(): Promise<LaunchedApp> {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'tiny-mail-e2e-'))
+export async function launchApp(
+  options: { userDataDir?: string; args?: string[] } = {}
+): Promise<LaunchedApp> {
+  const userDataDir = options.userDataDir ?? mkdtempSync(join(tmpdir(), 'tiny-mail-e2e-'))
   const app = await electron.launch({
-    args: [join(process.cwd(), 'out/main/index.js')],
+    args: [join(process.cwd(), 'out/main/index.js'), ...(options.args ?? [])],
     env: { ...process.env, TINY_MAIL_USER_DATA_DIR: userDataDir }
   })
   const window = await app.firstWindow()

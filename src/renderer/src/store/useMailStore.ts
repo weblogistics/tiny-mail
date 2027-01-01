@@ -14,6 +14,7 @@ import type {
 import { resolveMailboxRole } from '@shared/resolveMailboxRole'
 import { sortByDateDesc } from '@shared/sortMessages'
 import { buildForwardSeed } from '../utils/quote'
+import { pinKey } from '../utils/pinnedMessages'
 
 function key(accountId: string, mailboxPath: string): string {
   return `${accountId}::${mailboxPath}`
@@ -197,9 +198,13 @@ interface MailState {
   addAccount(config: Omit<AccountConfig, 'id'>, password: string): Promise<void>
   removeAccount(accountId: string): Promise<void>
   setAccountDialogOpen(open: boolean): void
-  setFlags(uid: number, flags: Partial<MessageSummary['flags']>): Promise<void>
-  moveMessage(uid: number, destPath: string): Promise<void>
-  deleteMessage(uid: number): Promise<void>
+  // These three act on the displayed message with that UID. Pass `target` when
+  // the exact message is known: search results can span folders, where two
+  // messages may share a UID.
+  setFlags(uid: number, flags: Partial<MessageSummary['flags']>, target?: MessageSummary): Promise<void>
+  moveMessage(uid: number, destPath: string, target?: MessageSummary): Promise<void>
+  deleteMessage(uid: number, target?: MessageSummary): Promise<void>
+  togglePinned(msg: MessageSummary): Promise<void>
   toggleMultiSelect(msg: MessageSummary): void
   setMultiSelection(keys: string[]): void
   clearMultiSelection(): void
@@ -572,8 +577,19 @@ export const useMailStore = create<MailState>((set, get) => ({
     set({ isAccountDialogOpen: open })
   },
 
-  async setFlags(uid, flags) {
-    const before = findDisplayedMessage(get(), uid)
+  async togglePinned(msg) {
+    const settings = get().settings
+    if (!settings) return
+    const k = pinKey(msg)
+    const pinnedMessages = settings.pinnedMessages.includes(k)
+      ? settings.pinnedMessages.filter((p) => p !== k)
+      : [...settings.pinnedMessages, k]
+    set({ settings: { ...settings, pinnedMessages } })
+    await window.api.settings.update({ pinnedMessages })
+  },
+
+  async setFlags(uid, flags, target) {
+    const before = target ?? findDisplayedMessage(get(), uid)
     if (!before) return
     const { accountId, mailboxPath } = before
     const k = key(accountId, mailboxPath)
@@ -611,8 +627,8 @@ export const useMailStore = create<MailState>((set, get) => ({
     }
   },
 
-  async moveMessage(uid, destPath) {
-    const moved = findDisplayedMessage(get(), uid)
+  async moveMessage(uid, destPath, target) {
+    const moved = target ?? findDisplayedMessage(get(), uid)
     if (!moved) return
     const { accountId, mailboxPath } = moved
     if (mailboxPath === destPath) return
@@ -683,15 +699,15 @@ export const useMailStore = create<MailState>((set, get) => ({
     }
   },
 
-  async deleteMessage(uid) {
-    const removed = findDisplayedMessage(get(), uid)
+  async deleteMessage(uid, target) {
+    const removed = target ?? findDisplayedMessage(get(), uid)
     if (!removed) return
     const { accountId, mailboxPath } = removed
     const boxes = get().mailboxesByAccount[accountId] ?? []
     const overrides = get().accounts.find((a) => a.id === accountId)?.mailboxRoleOverrides
     const trash = resolveMailboxRole(boxes, 'Trash', overrides?.Trash)
     if (trash && trash.path !== mailboxPath) {
-      await get().moveMessage(uid, trash.path)
+      await get().moveMessage(uid, trash.path, removed)
       return
     }
     const k = key(accountId, mailboxPath)

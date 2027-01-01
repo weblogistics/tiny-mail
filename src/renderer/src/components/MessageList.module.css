@@ -239,6 +239,68 @@
   flex-shrink: 0;
 }
 
+.pinIcon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.row.active .pinIcon {
+  color: var(--selection-text);
+}
+
+/* Shown on hover, over the end of the subject and preview lines so nothing
+   shifts and the date stays readable. */
+.quickActions {
+  position: absolute;
+  right: 6px;
+  bottom: 9px;
+  display: none;
+  padding-left: 6px;
+  background: var(--list-bg-alt);
+  color: var(--text-secondary);
+}
+
+.row:hover .quickActions {
+  display: flex;
+}
+
+/* With several messages ticked, the bulk actions are what apply. */
+.list.selecting .row:hover .quickActions {
+  display: none;
+}
+
+.row.active .quickActions {
+  background: var(--selection-bg);
+  color: var(--selection-text);
+}
+
+.quickAction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+}
+
+.quickActionOn {
+  color: var(--accent);
+}
+
+.row.active .quickActionOn {
+  color: var(--selection-text);
+}
+
+.quickAction:hover {
+  background: rgba(128, 128, 128, 0.25);
+  color: var(--text-primary);
+}
+
+.row.active .quickAction:hover {
+  background: rgba(255, 255, 255, 0.25);
+  color: var(--selection-text);
+}
+
 .attachIcon {
   color: var(--text-tertiary);
   flex-shrink: 0;

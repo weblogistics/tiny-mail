@@ -58,6 +58,10 @@ const api: TinyMailApi = {
     update: (patch) => ipcRenderer.invoke(IpcChannels.SettingsUpdate, patch),
     openWindow: () => ipcRenderer.invoke(IpcChannels.SettingsOpenWindow)
   },
+  defaultMailApp: {
+    isDefault: () => ipcRenderer.invoke(IpcChannels.DefaultMailAppGet),
+    openSettings: () => ipcRenderer.invoke(IpcChannels.DefaultMailAppOpenSettings)
+  },
   addressBook: {
     search: (query) => ipcRenderer.invoke(IpcChannels.AddressBookSearch, query)
   },

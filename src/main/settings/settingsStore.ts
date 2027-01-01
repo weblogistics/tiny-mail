@@ -15,7 +15,8 @@ const defaults: AppSettings = {
   syncIntervalSeconds: 300,
   groupByThread: false,
   syncLookbackDays: 30,
-  theme: 'system'
+  theme: 'system',
+  pinnedMessages: []
 }
 
 const MIN_SYNC_INTERVAL_SECONDS = 300

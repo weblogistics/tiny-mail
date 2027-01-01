@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useMailStore } from '../store/useMailStore'
 import { buildReplySeed } from '../utils/quote'
 import { isOutgoingMailbox } from '../utils/isOutgoingMailbox'
+import { pinKey, pinnedFirst } from '../utils/pinnedMessages'
 
 export function isTypingTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
@@ -96,10 +97,13 @@ export function useKeyboardShortcuts(): void {
 
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && list.length > 0) {
         e.preventDefault()
-        const idx = list.findIndex((m) => m.uid === state.selectedUid)
+        // Same order as on screen, where pinned messages come first.
+        const pins = state.settings?.pinnedMessages ?? []
+        const ordered = state.searchResults ? list : pinnedFirst(list, (m) => pins.includes(pinKey(m)))
+        const idx = ordered.findIndex((m) => m.uid === state.selectedUid)
         const nextIdx =
-          idx < 0 ? 0 : e.key === 'ArrowDown' ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1)
-        state.selectMessage(list[nextIdx].uid)
+          idx < 0 ? 0 : e.key === 'ArrowDown' ? Math.min(ordered.length - 1, idx + 1) : Math.max(0, idx - 1)
+        state.selectMessage(ordered[nextIdx].uid)
         return
       }
     }

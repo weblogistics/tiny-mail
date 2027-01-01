@@ -4,9 +4,18 @@ import styles from './SettingsTab.module.css'
 
 export function GeneralSettingsTab(): JSX.Element {
   const [settings, setSettings] = useState<AppSettings | null>(null)
+  const [isDefaultMailApp, setIsDefaultMailApp] = useState(false)
 
   useEffect(() => {
     window.api.settings.get().then(setSettings)
+  }, [])
+
+  // Re-checked on focus, for when the user comes back from Windows Settings.
+  useEffect(() => {
+    const check = (): void => void window.api.defaultMailApp.isDefault().then(setIsDefaultMailApp)
+    check()
+    window.addEventListener('focus', check)
+    return () => window.removeEventListener('focus', check)
   }, [])
 
   const update = async (patch: Partial<AppSettings>): Promise<void> => {
@@ -47,6 +56,23 @@ export function GeneralSettingsTab(): JSX.Element {
           />
           Dark
         </label>
+      </section>
+
+      <section className={styles.section}>
+        <h3 className={styles.sectionTitle}>Default Mail App</h3>
+        {isDefaultMailApp ? (
+          <p className={styles.hint}>Tiny Mail is your default mail app. Email links open a new message here.</p>
+        ) : (
+          <>
+            <button className={styles.defaultAppButton} onClick={() => window.api.defaultMailApp.openSettings()}>
+              Set as Default…
+            </button>
+            <p className={styles.hint}>
+              Opens Windows Settings, where you can choose Tiny Mail for MAILTO links, so that
+              clicking an email address in a browser or another app starts a new message here.
+            </p>
+          </>
+        )}
       </section>
 
       <section className={styles.section}>
