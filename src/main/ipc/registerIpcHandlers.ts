@@ -23,6 +23,7 @@ import { searchMessages } from '../db/messageCache'
 import { searchContacts } from '../db/contactsStore'
 import { openComposeWindow, takeComposeInit } from '../windows/composeWindow'
 import { openSettingsWindow } from '../windows/settingsWindow'
+import { isDefaultMailApp, openDefaultMailAppSettings } from '../defaultMailApp'
 
 export function broadcast(payload: MailEventPayload): void {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -312,6 +313,10 @@ export function registerIpcHandlers(
   ipcMain.handle(IpcChannels.SettingsOpenWindow, () => {
     openSettingsWindow()
   })
+
+  ipcMain.handle(IpcChannels.DefaultMailAppGet, () => isDefaultMailApp())
+
+  ipcMain.handle(IpcChannels.DefaultMailAppOpenSettings, () => openDefaultMailAppSettings())
 
   ipcMain.handle(IpcChannels.AddressBookSearch, (_e, query: string) => {
     return searchContacts(query)

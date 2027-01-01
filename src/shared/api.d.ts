@@ -79,6 +79,10 @@ export interface TinyMailApi {
     update(patch: Partial<AppSettings>): Promise<AppSettings>
     openWindow(): Promise<void>
   }
+  defaultMailApp: {
+    isDefault(): Promise<boolean>
+    openSettings(): Promise<void>
+  }
   addressBook: {
     search(query: string): Promise<Contact[]>
   }

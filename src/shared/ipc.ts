@@ -36,6 +36,9 @@ export const IpcChannels = {
   SettingsUpdate: 'settings:update',
   SettingsOpenWindow: 'settings:open-window',
 
+  DefaultMailAppGet: 'default-mail-app:get',
+  DefaultMailAppOpenSettings: 'default-mail-app:open-settings',
+
   AddressBookSearch: 'addressbook:search',
 
   WindowMinimize: 'window:minimize',

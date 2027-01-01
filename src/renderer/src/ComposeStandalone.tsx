@@ -62,7 +62,14 @@ export function ComposeStandalone(): JSX.Element | null {
       const nextDraft = { ...emptyDraft(accountId), ...seed?.draft }
       if (account) {
         const { signature } = resolveSender(account, nextDraft.identityId)
-        if (signature.trim()) nextDraft.html = `${signatureBlock(signature)}<br>` + nextDraft.html
+        if (signature.trim()) {
+          // A new message's text (from a mailto: link) is what's being said, so
+          // the signature follows it; a quoted original goes below instead.
+          const isNewText = (seed?.mode ?? 'new') === 'new' && nextDraft.html
+          nextDraft.html = isNewText
+            ? `${nextDraft.html}<br><br>${signatureBlock(signature)}`
+            : `${signatureBlock(signature)}<br>${nextDraft.html}`
+        }
       }
 
       setMode(seed?.mode ?? 'new')

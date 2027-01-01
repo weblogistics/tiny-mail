@@ -15,6 +15,8 @@ import { ImapService } from './imap/imapService'
 import { SmtpService } from './smtp/smtpService'
 import { SettingsStore } from './settings/settingsStore'
 import { registerIpcHandlers, broadcast } from './ipc/registerIpcHandlers'
+import { openComposeWindow } from './windows/composeWindow'
+import { findMailtoArg, parseMailto } from './mailto'
 
 app.setName('Tiny Mail')
 
@@ -25,6 +27,21 @@ if (process.env.TINY_MAIL_USER_DATA_DIR) {
 }
 
 let imapService: ImapService
+let mainWindow: BrowserWindow | null = null
+
+function showMainWindow(): BrowserWindow {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+    return mainWindow
+  }
+  const win = createMainWindow()
+  mainWindow = win
+  win.on('closed', () => {
+    mainWindow = null
+  })
+  return win
+}
 
 async function bootstrap(): Promise<void> {
   const accountStore = new AccountStore()
@@ -33,14 +50,39 @@ async function bootstrap(): Promise<void> {
   const smtpService = new SmtpService(accountStore)
 
   registerIpcHandlers(accountStore, imapService, smtpService, settingsStore)
-  createMainWindow()
+
+  // False if there's no account to send from yet.
+  const composeFromMailto = (url: string): boolean => {
+    const account = accountStore.list()[0]
+    if (!account) return false
+    openComposeWindow({ accountId: account.id, mode: 'new', draft: parseMailto(url) })
+    return true
+  }
+
+  const win = showMainWindow()
+  const launchUrl = findMailtoArg(process.argv)
+  // Once the main window is up, so it doesn't open on top of the draft.
+  if (launchUrl) win.once('show', () => composeFromMailto(launchUrl))
+
+  // Starting Tiny Mail again (or clicking a mailto: link) while it's already
+  // running lands here instead of opening a second copy of the app.
+  app.on('second-instance', (_e, argv) => {
+    const url = findMailtoArg(argv)
+    if (!url || !composeFromMailto(url)) showMainWindow()
+  })
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
+    if (BrowserWindow.getAllWindows().length === 0) showMainWindow()
   })
 }
 
-app.whenReady().then(bootstrap)
+// Scoped to the userData folder, so a test profile isn't affected by (or
+// mistaken for) the user's own running copy.
+if (app.requestSingleInstanceLock()) {
+  app.whenReady().then(bootstrap)
+} else {
+  app.quit()
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
